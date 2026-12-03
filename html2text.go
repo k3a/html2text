@@ -121,6 +121,17 @@ func parseHTMLEntity(entName string) (string, bool) {
 	return "", false
 }
 
+// startsMarkup reports whether the '<' at html[i] begins markup (a tag,
+// comment or declaration). As in HTML parsing, a '<' not followed by an ASCII
+// letter, '/', '!' or '?' is plain text (for example "a < b").
+func startsMarkup(html string, i int) bool {
+	if i+1 >= len(html) {
+		return false
+	}
+	c := html[i+1]
+	return c == '/' || c == '!' || c == '?' || (c|0x20 >= 'a' && c|0x20 <= 'z')
+}
+
 func parseTagName(s string) string {
 	for i, r := range s {
 		switch r {
@@ -375,7 +386,7 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 				}
 			}
 
-		case r == '<': // start of a tag
+		case r == '<' && (!shouldOutput || startsMarkup(html, i)): // start of a tag
 			if tagQuoteChar != 0 {
 				continue // inside attribute quotes, not a real tag start
 			}
@@ -395,7 +406,7 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 			shouldOutput = false
 			continue
 
-		case r == '>': // end of a tag
+		case r == '>' && !shouldOutput: // end of a tag
 			if tagQuoteChar != 0 {
 				continue // inside attribute quotes, not a real tag end
 			}

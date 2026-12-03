@@ -411,5 +411,14 @@ func TestHTML2Text(t *testing.T) {
 			So(HTML2Text(`<script>var a='<a href="https://auth.internal/admin?secret=123">link</a>';</script>visible`), ShouldEqual, "visible")
 			So(HTML2TextWithOptions(`<head><a href="http://secret.internal">link</a></head>visible`, WithLinksInnerText()), ShouldEqual, "visible")
 		})
+
+		Convey("A '<' or '>' that does not form a tag is kept as text", func() {
+			So(HTML2TextWithOptions(`1 < 2 and 3 > 2`, WithUnixLineBreaks()), ShouldEqual, "1 < 2 and 3 > 2")
+			So(HTML2Text(`if a <5 then b`), ShouldEqual, "if a <5 then b")
+			So(HTML2Text(`a <= b > c`), ShouldEqual, "a <= b > c")
+			So(HTML2Text(`x < y`), ShouldEqual, "x < y")
+			So(HTML2Text(`a<`), ShouldEqual, "a<")
+			So(HTML2Text(`<b>a < b</b> and <i>c</i>`), ShouldEqual, "a < b and c")
+		})
 	})
 }
