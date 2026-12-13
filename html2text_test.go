@@ -131,6 +131,17 @@ func TestHTML2Text(t *testing.T) {
 			So(HTML2Text(`before &amp; <a href="/one">&#65;</a> after &amp;`), ShouldEqual, "before & /one after &")
 		})
 
+		Convey("Line breaks in suppressed content", func() {
+			So(HTML2Text(`Hello <a href="https://example.com/confirm">Confirm<br>your email</a> thanks`), ShouldEqual, "Hello https://example.com/confirm thanks")
+			So(HTML2Text(`before<script>el.innerHTML = "<p>a</p>";</script>after`), ShouldEqual, "beforeafter")
+			So(HTML2Text(`before<script>el.innerHTML = "<ul><li>a</li></ul>";</script>after`), ShouldEqual, "beforeafter")
+			So(HTML2TextWithOptions(`before<script>x = "<li>a";</script>after`, WithListSupport()), ShouldEqual, "beforeafter")
+			So(HTML2Text(`before<script>el.innerHTML = "<h1>a</h1>";</script>after`), ShouldEqual, "beforeafter")
+			So(HTML2Text(`A <a href="l">x<p>y</p>z</a><p>C</p>`), ShouldEqual, "A l\r\n\r\nC")
+			So(HTML2Text(`A <a href="l">x<h2>y</h2>z</a><h2>C</h2>`), ShouldEqual, "A l\r\n\r\nC")
+			So(HTML2TextWithOptions(`click <a href="test">here<br>now</a>`, WithLinksInnerText()), ShouldEqual, "click here\r\nnow <test>")
+		})
+
 		Convey("HTML Entities in hrefs", func() {
 			So(HTML2TextWithOptions(`click <a href="./filenamewith  spaces">here</a>`, WithLinksInnerText()), ShouldEqual, "click here <./filenamewith  spaces>")
 			So(HTML2TextWithOptions(`click <a href="ents/control&#9;char">here</a>`, WithLinksInnerText()), ShouldEqual, "click here <ents/controlchar>")

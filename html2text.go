@@ -415,25 +415,25 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 			tagContentLowercase := strings.ToLower(tag)
 			tagNameLowercase := parseTagName(tagContentLowercase)
 
-			if tagNameLowercase == "/ul" || tagNameLowercase == "/ol" {
+			if (tagNameLowercase == "/ul" || tagNameLowercase == "/ol") && len(badTagStack) == 0 {
 				outBuf.WriteString(opts.lbr)
-			} else if tagNameLowercase == "li" || tagNameLowercase == "li/" {
+			} else if (tagNameLowercase == "li" || tagNameLowercase == "li/") && len(badTagStack) == 0 {
 				if opts.listPrefix != "" {
 					outBuf.WriteString(opts.lbr)
 					outBuf.WriteString(opts.listPrefix)
 				} else {
 					outBuf.WriteString(opts.lbr)
 				}
-			} else if headersRE.MatchString(tagNameLowercase) {
+			} else if headersRE.MatchString(tagNameLowercase) && len(badTagStack) == 0 {
 				if canPrintNewline {
 					outBuf.WriteString(opts.lbr)
 					outBuf.WriteString(opts.lbr)
 				}
 				canPrintNewline = false
-			} else if tagNameLowercase == "br" || tagNameLowercase == "br/" {
+			} else if (tagNameLowercase == "br" || tagNameLowercase == "br/") && len(badTagStack) == 0 {
 				// new line
 				outBuf.WriteString(opts.lbr)
-			} else if tagNameLowercase == "p" || tagNameLowercase == "/p" {
+			} else if (tagNameLowercase == "p" || tagNameLowercase == "/p") && len(badTagStack) == 0 {
 				if canPrintNewline {
 					outBuf.WriteString(opts.lbr)
 					outBuf.WriteString(opts.lbr)
