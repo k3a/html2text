@@ -431,5 +431,38 @@ func TestHTML2Text(t *testing.T) {
 			So(HTML2Text(`a<`), ShouldEqual, "a<")
 			So(HTML2Text(`<b>a < b</b> and <i>c</i>`), ShouldEqual, "a < b and c")
 		})
+
+		Convey("Text after an <a> without </a>", func() {
+			So(HTML2Text(`<p><a name="top"/>Intro text</p><p>more</p>`), ShouldEqual, "Intro text\r\n\r\nmore")
+			So(HTML2Text(`<p><A NAME='top' />Intro</p>`), ShouldEqual, "Intro")
+			So(HTML2Text(`<a/>Intro`), ShouldEqual, "Intro")
+			So(HTML2Text(`<p><a name="top">Intro</p><p>more</p>`), ShouldEqual, "Intro\r\n\r\nmore")
+			So(HTML2Text(`<a href="u">Intro`), ShouldEqual, "Intro")
+			So(HTML2Text(`<a href="u"/>Intro`), ShouldEqual, "Intro")
+			So(HTML2Text(`<head><a></head>body`), ShouldEqual, "body")
+			// an empty anchor does not take the </a> of the link around it
+			So(HTML2Text(`see <a href="u">one<a name="n"/> two</a> end`), ShouldEqual, "see u end")
+			// the slash belongs to the unquoted URL, so this is a normal link
+			So(HTML2Text(`<a href=http://example.com/>link</a>`), ShouldEqual, "http://example.com/")
+			So(HTML2Text("see <a href=u>link</A\n> end"), ShouldEqual, "see u end")
+			So(HTML2Text(`<p>A <a href="u"><br>link</a></p><p>next</p>`), ShouldEqual, "A u\r\n\r\nnext")
+		})
+
+		Convey("Script and style content is not markup", func() {
+			So(HTML2Text(`<script>if(a<b){} // it's</script><p>visible</p>`), ShouldEqual, "visible")
+			So(HTML2Text(`<style>a::after{content:"<x"}</style><p>visible</p>`), ShouldEqual, "visible")
+			So(HTML2Text(`<SCRIPT>x = "<a'</ScRiPt >visible`), ShouldEqual, "visible")
+			So(HTML2Text("<style>p<q'</style\n>visible"), ShouldEqual, "visible")
+			So(HTML2Text(`<script>x = "</scripts><b'"</script/>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<script>// <!-- </script>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<head><script>a<b'</script></head>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`before<!-- <script> -->after`), ShouldEqual, "beforeafter")
+			So(HTML2Text(`before<script>a<b'`), ShouldEqual, "before")
+			So(HTML2Text(`before<style>hidden</style`), ShouldEqual, "before")
+			So(HTML2Text(`<script src="a.js"/>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<STYLE />visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<head/>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<script src=http://example.com/>hidden</script>visible`), ShouldEqual, "visible")
+		})
 	})
 }
