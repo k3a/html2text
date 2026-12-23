@@ -156,6 +156,29 @@ func isSelfClosing(tag, name string) bool {
 	return last == '"' || last == '\'' || isHTMLWhitespace(rune(last)) || strings.EqualFold(rest, name)
 }
 
+// closingTagIndex returns the index in html, at or after from, of the closing
+// tag of the element name, or len(html) if there is none. It is used for
+// <script> and <style>, whose content is not markup.
+// The "script data double escaped" state (<!--<script> inside a script) is not
+// tracked.
+func closingTagIndex(html string, from int, name string) int {
+	for {
+		i := strings.Index(html[from:], "</")
+		if i < 0 {
+			return len(html)
+		}
+		i += from
+		from = i + 2
+
+		end := from + len(name)
+		if end < len(html) && strings.EqualFold(html[from:end], name) {
+			if c := html[end]; c == '>' || c == '/' || isHTMLWhitespace(rune(c)) {
+				return i
+			}
+		}
+	}
+}
+
 // openLink is an <a> tag waiting for its </a>.
 type openLink struct {
 	href string // sanitized, "" if missing or not allowed
@@ -508,8 +531,15 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 
 				links = append(links, openLink{href, outBuf.Len(), canPrintNewline})
 			} else if badTagnamesRE.MatchString(tagNameLowercase) {
+				if isSelfClosing(tag, tagNameLowercase) {
+					continue // an empty element such as <script src="x"/>
+				}
 				// unwanted block
 				badTagStack = append(badTagStack, tagNameLowercase)
+				if tagNameLowercase != "head" {
+					// a '<' or a quote in the content must not hide the closing tag
+					skipUntil = closingTagIndex(html, i+1, tagNameLowercase)
+				}
 			} else if len(tagNameLowercase) > 0 && tagNameLowercase[0] == '/' &&
 				badTagnamesRE.MatchString(tagNameLowercase[1:]) {
 				// end of unwanted block - only pop if matching tag is on top

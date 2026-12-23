@@ -447,5 +447,22 @@ func TestHTML2Text(t *testing.T) {
 			So(HTML2Text("see <a href=u>link</A\n> end"), ShouldEqual, "see u end")
 			So(HTML2Text(`<p>A <a href="u"><br>link</a></p><p>next</p>`), ShouldEqual, "A u\r\n\r\nnext")
 		})
+
+		Convey("Script and style content is not markup", func() {
+			So(HTML2Text(`<script>if(a<b){} // it's</script><p>visible</p>`), ShouldEqual, "visible")
+			So(HTML2Text(`<style>a::after{content:"<x"}</style><p>visible</p>`), ShouldEqual, "visible")
+			So(HTML2Text(`<SCRIPT>x = "<a'</ScRiPt >visible`), ShouldEqual, "visible")
+			So(HTML2Text("<style>p<q'</style\n>visible"), ShouldEqual, "visible")
+			So(HTML2Text(`<script>x = "</scripts><b'"</script/>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<script>// <!-- </script>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<head><script>a<b'</script></head>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`before<!-- <script> -->after`), ShouldEqual, "beforeafter")
+			So(HTML2Text(`before<script>a<b'`), ShouldEqual, "before")
+			So(HTML2Text(`before<style>hidden</style`), ShouldEqual, "before")
+			So(HTML2Text(`<script src="a.js"/>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<STYLE />visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<head/>visible`), ShouldEqual, "visible")
+			So(HTML2Text(`<script src=http://example.com/>hidden</script>visible`), ShouldEqual, "visible")
+		})
 	})
 }
