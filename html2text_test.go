@@ -407,6 +407,14 @@ func TestHTML2Text(t *testing.T) {
 			So(HTML2Text(`x<p title='`), ShouldEqual, "x")
 		})
 
+		Convey("Unquoted href keeps quotes, '=' and '`'", func() {
+			So(HTML2Text(`<a href=it's>x</a> y`), ShouldEqual, "it's y")
+			So(HTML2Text(`<a href=/s?q="a"&p=`+"`b`"+`>x</a>`), ShouldEqual, "/s?q=\"a\"&p=`b`")
+			So(HTML2Text(`<a href= /s?q=' class=c>x</a>y`), ShouldEqual, "/s?q='y")
+			So(HTML2TextWithOptions(`<a title=it's href=a=b>x</a>`, WithLinksInnerText()), ShouldEqual, "x <a=b>")
+			So(HTML2Text(`<a href='u'>x</a> <a href = "v">x</a> <a href=>x</a>`), ShouldEqual, "u v ")
+		})
+
 		Convey("Tag boundary protection in quoted attribute strings", func() {
 			Convey("Style + single and double-quoted attr with <", func() {
 				So(HTML2Text(`<style title="<">hidden</style>`), ShouldEqual, "")
