@@ -380,6 +380,33 @@ func TestHTML2Text(t *testing.T) {
 			})
 		})
 
+		Convey("A quote opens a quoted value only after '='", func() {
+			So(HTML2Text(`<p title=it's>x</p>y`), ShouldEqual, "x\r\n\r\ny")
+			So(HTML2Text(`<p title=5">x`), ShouldEqual, "x")
+			So(HTML2Text(`<p title==' class=a='>x`), ShouldEqual, "x")
+			So(HTML2Text(`<p it's>x`), ShouldEqual, "x")
+			So(HTML2Text(`<p "a" title>x`), ShouldEqual, "x")
+			So(HTML2Text(`<p ='>x`), ShouldEqual, "x")
+			So(HTML2Text(`<b'>x</b">y`), ShouldEqual, "xy")
+			So(HTML2Text(`<a='>x`), ShouldEqual, "x")
+			So(HTML2Text(`</p '>x`), ShouldEqual, "x")
+			So(HTML2Text(`</p='>x`), ShouldEqual, "x")
+			So(HTML2Text(`<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" 'a'>x`), ShouldEqual, "x")
+			So(HTML2Text(`<!--[if mso]><p title=it's><![endif]-->x`), ShouldEqual, "x")
+			So(HTML2Text(`<![if !mso]>it's<![endif]>`), ShouldEqual, "it's")
+			So(HTML2Text(`a <b title=x'>it's</b> < c, "d"`), ShouldEqual, `a it's < c, "d"`)
+			So(HTML2Text(`a < b, it's`), ShouldEqual, "a < b, it's")
+		})
+
+		Convey("Quoted values still hide '>'", func() {
+			So(HTML2Text("<p title = \">\" class=\t\n'>'>x"), ShouldEqual, "x")
+			So(HTML2Text(`<p a="1"b='>'c=">">x`), ShouldEqual, "x")
+			So(HTML2Text(`<p a b/c=">">x`), ShouldEqual, "x")
+			So(HTML2Text(`</p class=">">x`), ShouldEqual, "x")
+			So(HTML2Text(`x<p title="a>b`), ShouldEqual, "x")
+			So(HTML2Text(`x<p title='`), ShouldEqual, "x")
+		})
+
 		Convey("Tag boundary protection in quoted attribute strings", func() {
 			Convey("Style + single and double-quoted attr with <", func() {
 				So(HTML2Text(`<style title="<">hidden</style>`), ShouldEqual, "")

@@ -121,6 +121,38 @@ func parseHTMLEntity(entName string) (string, bool) {
 	return "", false
 }
 
+// tagPos is the position inside a tag, as far as it decides whether a quote
+// opens a quoted attribute value: only directly after the attribute's '='.
+type tagPos uint8
+
+const (
+	inTagName tagPos = iota
+	beforeAttrName
+	inAttrName
+	beforeAttrValue
+	inUnquotedValue
+)
+
+// next returns the position after c, which is not the opening quote of a value.
+func (p tagPos) next(c byte) tagPos {
+	switch {
+	case isHTMLWhitespace(rune(c)):
+		if p == inTagName || p == inUnquotedValue {
+			return beforeAttrName
+		}
+		return p
+	case p == beforeAttrValue || p == inUnquotedValue:
+		return inUnquotedValue
+	case c == '/':
+		return beforeAttrName
+	case p == inAttrName && c == '=':
+		return beforeAttrValue
+	case p == inTagName:
+		return inTagName
+	}
+	return inAttrName
+}
+
 // startsMarkup reports whether the '<' at html[i] begins markup (a tag,
 // comment or declaration). As in HTML parsing, a '<' not followed by an ASCII
 // letter, '/', '!' or '?' is plain text (for example "a < b").
@@ -315,6 +347,8 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 	shouldOutput := true
 	hrefs := []string{}     // maintain a stack of sanitized <a> tag href links with html entities decoded
 	tagQuoteChar := rune(0) // tracks quote context inside tags (0 = no quote, '"' or '\'' when inside quoted attr value)
+	pos := inTagName        // position inside the current tag
+	scanned := 0            // index up to which pos is known
 	// new line cannot be printed at the beginning or
 	// for <p> after a new line created by previous <p></p>
 	canPrintNewline := false
@@ -366,23 +400,18 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 				}
 			}
 
-		case r == '"': // double-quote in attribute
-			if !shouldOutput {
-				switch tagQuoteChar {
-				case '"':
-					tagQuoteChar = 0
-				case 0:
-					tagQuoteChar = '"'
+		case (r == '"' || r == '\'') && !shouldOutput: // quote in a tag
+			if tagQuoteChar == r {
+				tagQuoteChar = 0
+				scanned = i + 1
+			} else if tagQuoteChar == 0 {
+				// catch up on the tag, each byte of it is scanned only once
+				for ; scanned < i; scanned++ {
+					pos = pos.next(html[scanned])
 				}
-			}
-
-		case r == '\'': // single-quote in attribute
-			if !shouldOutput {
-				switch tagQuoteChar {
-				case '\'':
-					tagQuoteChar = 0
-				case 0:
-					tagQuoteChar = '\''
+				if pos == beforeAttrValue {
+					tagQuoteChar = r
+					pos = beforeAttrName // where the closing quote leaves us
 				}
 			}
 
@@ -403,6 +432,8 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 				continue
 			}
 			tagStart = i + 1
+			pos = inTagName
+			scanned = i + 2 // the byte after '<', such as '/', is part of the tag name
 			shouldOutput = false
 			continue
 
