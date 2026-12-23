@@ -145,6 +145,25 @@ func parseTagName(s string) string {
 	return s
 }
 
+// isSelfClosing reports whether tag, the text between '<' and '>', is written
+// as an XHTML empty element. A '/' that ends an unquoted value does not count.
+func isSelfClosing(tag, name string) bool {
+	if !strings.HasSuffix(tag, "/") {
+		return false
+	}
+	rest := tag[:len(tag)-1]
+	last := rest[len(rest)-1]
+	return last == '"' || last == '\'' || isHTMLWhitespace(rune(last)) || strings.EqualFold(rest, name)
+}
+
+// openLink is an <a> tag waiting for its </a>.
+type openLink struct {
+	href string // sanitized, "" if missing or not allowed
+	// output state at the <a> tag, restored when the href replaces the link text
+	outLen          int
+	canPrintNewline bool
+}
+
 // SetUnixLbr with argument true sets Unix-style line-breaks in output ("\n")
 // with argument false sets Windows-style line-breaks in output ("\r\n", the default)
 // Deprecated: Please use HTML2TextWithOptions(text, WithUnixLineBreak())
@@ -311,9 +330,9 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 
 	inLen := len(html)
 	tagStart := 0
-	var badTagStack []string // stack of open tag names for <head>, <script>, <style>, <a>
+	var badTagStack []string // stack of open tag names for <head>, <script>, <style>
 	shouldOutput := true
-	hrefs := []string{}     // maintain a stack of sanitized <a> tag href links with html entities decoded
+	var links []openLink    // stack of open <a> tags
 	tagQuoteChar := rune(0) // tracks quote context inside tags (0 = no quote, '"' or '\'' when inside quoted attr value)
 	// new line cannot be printed at the beginning or
 	// for <p> after a new line created by previous <p></p>
@@ -442,32 +461,30 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 			} else if tagNameLowercase == "/a" {
 				// end of link
 				// links can be empty can happen if isBadHref matches the link
-				if !opts.linksInnerText {
-					// end of unwanted block - only pop if <a> is on top
-					if len(badTagStack) > 0 && badTagStack[len(badTagStack)-1] == "a" {
-						badTagStack = badTagStack[:len(badTagStack)-1]
-					}
-				}
+				if len(links) > 0 {
+					link := links[len(links)-1]
+					links = links[:len(links)-1]
 
-				if len(hrefs) > 0 {
-					last := len(hrefs) - 1
-					if hrefs[last] != "" && len(badTagStack) == 0 {
+					if !opts.linksInnerText {
+						// the href replaces the link text. This is done only now, so
+						// that an <a> which is never closed keeps the text after it
+						outBuf.Truncate(link.outLen)
+						canPrintNewline = link.canPrintNewline
+					}
+
+					if link.href != "" && len(badTagStack) == 0 {
 						if opts.linksInnerText {
 							outBuf.WriteString(" <")
-							outBuf.WriteString(hrefs[last])
+							outBuf.WriteString(link.href)
 							outBuf.WriteString(">")
 						} else {
-							outBuf.WriteString(hrefs[last])
+							outBuf.WriteString(link.href)
 						}
 					}
-					hrefs = hrefs[:last]
 				}
 			} else if tagNameLowercase == "a" {
 				// start of link
-				if !opts.linksInnerText {
-					// unwanted block
-					badTagStack = append(badTagStack, "a")
-				}
+				href := ""
 
 				// parse link href
 				m := hrefAttrRE.FindStringSubmatch(tag)
@@ -483,13 +500,13 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 					link = parseAndSanitizeHref(link)
 
 					if !isBadHref(link, opts.allowedSchemes) {
-						hrefs = append(hrefs, link)
-					} else {
-						hrefs = append(hrefs, "") // maintain stack alignment
+						href = link
 					}
-				} else {
-					hrefs = append(hrefs, "") // maintain stack alignment
+				} else if isSelfClosing(tag, "a") {
+					continue // an empty anchor such as <a name="top"/>
 				}
+
+				links = append(links, openLink{href, outBuf.Len(), canPrintNewline})
 			} else if badTagnamesRE.MatchString(tagNameLowercase) {
 				// unwanted block
 				badTagStack = append(badTagStack, tagNameLowercase)
