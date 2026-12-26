@@ -267,6 +267,34 @@ func parseAndSanitizeHref(link string) string {
 	}, decoded)
 }
 
+// findHrefAttr returns the submatches of hrefAttrRE for the first href
+// attribute of the tag that is not inside the quoted value of another
+// attribute (e.g. title="see href='x'"), or nil if there is none.
+func findHrefAttr(tag string) []string {
+	for _, loc := range hrefAttrRE.FindAllStringSubmatchIndex(tag, -1) {
+		var quote byte
+		for j := 0; j < loc[0]; j++ {
+			switch c := tag[j]; {
+			case quote == 0 && (c == '"' || c == '\''):
+				quote = c
+			case quote == c:
+				quote = 0
+			}
+		}
+		if quote != 0 {
+			continue
+		}
+		m := make([]string, len(loc)/2)
+		for k := range m {
+			if loc[2*k] >= 0 {
+				m[k] = tag[loc[2*k]:loc[2*k+1]]
+			}
+		}
+		return m
+	}
+	return nil
+}
+
 // isBadHref checks whether a link href is a valid and allowed URL.
 func isBadHref(link string, allowedSchemes []string) bool {
 	u, err := url.Parse(link)
@@ -470,7 +498,7 @@ func HTML2TextWithOptions(html string, reqOpts ...Option) string {
 				}
 
 				// parse link href
-				m := hrefAttrRE.FindStringSubmatch(tag)
+				m := findHrefAttr(tag)
 				if len(m) == 5 {
 					link := m[2]
 					if len(link) == 0 {
