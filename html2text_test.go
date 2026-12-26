@@ -29,6 +29,10 @@ func TestHTML2Text(t *testing.T) {
 			So(HTML2Text(`click <a href="test"><span>here</span> or here</a>`), ShouldEqual, "click test")
 			So(HTML2Text(`click <a href="http://bit.ly/2n4wXRs">news</a>`), ShouldEqual, "click http://bit.ly/2n4wXRs")
 			So(HTML2Text(`<a rel="mw:WikiLink" href="/wiki/yet#English" title="yet">yet</a>, <a rel="mw:WikiLink" href="/wiki/not_yet#English" title="not yet">not yet</a>`), ShouldEqual, "/wiki/yet#English, /wiki/not_yet#English")
+			So(HTML2Text(`<a title="see href='http://evil.example'" href="http://good.example">x</a>`), ShouldEqual, "http://good.example")
+			So(HTML2Text(`<a title='see href="http://evil.example"' href=http://good.example>x</a>`), ShouldEqual, "http://good.example")
+			So(HTML2TextWithOptions(`<a title="see href='http://evil.example'" href="http://good.example">x</a>`, WithLinksInnerText()), ShouldEqual, "x <http://good.example>")
+			So(HTML2Text(`<a title="see href='http://evil.example'">x</a>`), ShouldEqual, "")
 
 			// with inner text
 			So(HTML2TextWithOptions(`click <a href="test">here</a>`, WithLinksInnerText()), ShouldEqual, "click here <test>")
